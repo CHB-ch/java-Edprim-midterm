@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Editor screen: a category selector above the lined notepad. -->
+<!-- Editor screen: category / font / color selectors above the lined notepad. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -29,6 +29,73 @@
             android:entries="@array/categories" />
     </LinearLayout>
 
+    <!-- Font family and font color pickers -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="#EEEEF5"
+        android:paddingLeft="6dp"
+        android:paddingRight="6dp"
+        android:paddingBottom="6dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/font_label"
+            android:textColor="#333333"
+            android:textSize="14sp" />
+
+        <Spinner
+            android:id="@+id/font_spinner"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:entries="@array/font_names" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="10dp"
+            android:text="@string/color_label"
+            android:textColor="#333333"
+            android:textSize="14sp" />
+
+        <Spinner
+            android:id="@+id/color_spinner"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:entries="@array/color_names" />
+    </LinearLayout>
+
+    <!-- Background picker -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="#EEEEF5"
+        android:paddingLeft="6dp"
+        android:paddingRight="6dp"
+        android:paddingBottom="6dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/bg_label"
+            android:textColor="#333333"
+            android:textSize="14sp" />
+
+        <Spinner
+            android:id="@+id/bg_spinner"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:entries="@array/bg_names" />
+    </LinearLayout>
+
     <view xmlns:android="http://schemas.android.com/apk/res/android"
         class="com.example.android.notepad.NoteEditor$LinedEditText"
         android:id="@+id/note"
@@ -42,5 +109,6 @@
         android:gravity="top"
         android:textSize="22sp"
         android:textColor="#222222"
-        android:capitalize="sentences" />
+        android:inputType="textMultiLine"
+        android:imeOptions="normal" />
 </LinearLayout>

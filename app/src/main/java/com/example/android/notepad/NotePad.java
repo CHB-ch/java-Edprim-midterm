@@ -159,5 +159,32 @@ public final class NotePad {
 
         /** Default category used when none is specified. */
         public static final String DEFAULT_CATEGORY = "默认";
+
+        /**
+         * Column name for the note font family (extension feature).
+         * <P>Type: TEXT (one of the font keys in NoteEditor)</P>
+         */
+        public static final String COLUMN_NAME_FONT_FAMILY = "font_family";
+
+        /**
+         * Column name for the note font color (extension feature).
+         * <P>Type: INTEGER (android.graphics.Color value)</P>
+         */
+        public static final String COLUMN_NAME_FONT_COLOR = "font_color";
+
+        /** Default font family key. */
+        public static final String DEFAULT_FONT_FAMILY = "default";
+
+        /** Default font color (dark gray). */
+        public static final int DEFAULT_FONT_COLOR = 0xFF222222;
+
+        /**
+         * Column name for the note background color (extension feature).
+         * <P>Type: INTEGER (android.graphics.Color value)</P>
+         */
+        public static final String COLUMN_NAME_BACKGROUND_COLOR = "background_color";
+
+        /** Default background color (warm cream). */
+        public static final int DEFAULT_BACKGROUND_COLOR = 0xFFFFFDF7;
     }
 }

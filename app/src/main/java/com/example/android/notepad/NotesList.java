@@ -26,6 +26,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -57,12 +58,18 @@ public class NotesList extends ListActivity {
 
     private static final String TAG = "NotesList";
 
+    /** Request code used when opening the editor, so we can refresh on return. */
+    private static final int REQUEST_EDIT_NOTE = 1;
+
     /** The columns needed by the cursor adapter. */
     private static final String[] PROJECTION = new String[] {
             NotePad.Notes._ID,                           // 0
             NotePad.Notes.COLUMN_NAME_TITLE,             // 1
             NotePad.Notes.COLUMN_NAME_CATEGORY,          // 2
-            NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE  // 3
+            NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE, // 3
+            NotePad.Notes.COLUMN_NAME_FONT_FAMILY,       // 4
+            NotePad.Notes.COLUMN_NAME_FONT_COLOR,        // 5
+            NotePad.Notes.COLUMN_NAME_BACKGROUND_COLOR   // 6
     };
 
     /** The index of the title column. */
@@ -119,6 +126,19 @@ public class NotesList extends ListActivity {
         mAdapter.setViewBinder(new SimpleCursorAdapter.ViewBinder() {
             @Override
             public boolean setViewValue(View view, Cursor cursor, int columnIndex) {
+                if (view.getId() == R.id.note_title) {
+                    TextView tv = (TextView) view;
+                    tv.setText(cursor.getString(columnIndex));
+                    // Apply the note's own font family and color to the title.
+                    int color = cursor.getInt(5);
+                    tv.setTextColor(color);
+                    applyTypeface(tv, cursor.getString(4));
+                    // Apply the note's background to the whole row.
+                    if (view.getParent() instanceof View) {
+                        ((View) view.getParent()).setBackgroundColor(cursor.getInt(6));
+                    }
+                    return true;
+                }
                 if (view.getId() == R.id.note_date) {
                     long millis = cursor.getLong(columnIndex);
                     ((TextView) view).setText(formatTime(millis));
@@ -139,6 +159,21 @@ public class NotesList extends ListActivity {
 
         // Load the data (search / filter / sort state is applied here).
         refreshList();
+    }
+
+    /** Apply a Typeface matching the stored font-family key to a TextView. */
+    private void applyTypeface(TextView view, String family) {
+        if ("sans".equals(family)) {
+            view.setTypeface(Typeface.SANS_SERIF);
+        } else if ("serif".equals(family)) {
+            view.setTypeface(Typeface.SERIF);
+        } else if ("cursive".equals(family)) {
+            view.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD_ITALIC));
+        } else if ("monospace".equals(family)) {
+            view.setTypeface(Typeface.MONOSPACE);
+        } else {
+            view.setTypeface(Typeface.DEFAULT);
+        }
     }
 
     /** Format a millisecond timestamp as "yyyy-MM-dd HH:mm". */
@@ -257,10 +292,10 @@ public class NotesList extends ListActivity {
     public boolean onOptionsItemSelected(MenuItem item) {
         int id = item.getItemId();
         if (id == R.id.menu_add) {
-            startActivity(new Intent(Intent.ACTION_INSERT, getIntent().getData()));
+            startActivityForResult(new Intent(Intent.ACTION_INSERT, getIntent().getData()), REQUEST_EDIT_NOTE);
             return true;
         } else if (id == R.id.menu_paste) {
-            startActivity(new Intent(Intent.ACTION_PASTE, getIntent().getData()));
+            startActivityForResult(new Intent(Intent.ACTION_PASTE, getIntent().getData()), REQUEST_EDIT_NOTE);
             return true;
         } else if (id == R.id.menu_sort) {
             showSortDialog();
@@ -342,7 +377,7 @@ public class NotesList extends ListActivity {
 
         int id = item.getItemId();
         if (id == R.id.context_open) {
-            startActivity(new Intent(Intent.ACTION_EDIT, noteUri));
+            startActivityForResult(new Intent(Intent.ACTION_EDIT, noteUri), REQUEST_EDIT_NOTE);
             return true;
         } else if (id == R.id.context_copy) {
             ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -366,7 +401,20 @@ public class NotesList extends ListActivity {
         if (Intent.ACTION_PICK.equals(action) || Intent.ACTION_GET_CONTENT.equals(action)) {
             setResult(RESULT_OK, new Intent().setData(uri));
         } else {
-            startActivity(new Intent(Intent.ACTION_EDIT, uri));
+            startActivityForResult(new Intent(Intent.ACTION_EDIT, uri), REQUEST_EDIT_NOTE);
+        }
+    }
+
+    /**
+     * Called when the editor returns. Any successful insert/edit/paste may have
+     * changed the notes, so re-query the list automatically — no manual
+     * "sort" tap needed any more.
+     */
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_EDIT_NOTE) {
+            refreshList();
         }
     }
 }

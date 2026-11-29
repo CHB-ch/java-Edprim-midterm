@@ -63,7 +63,7 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
     /**
      * The database version
      */
-    private static final int DATABASE_VERSION = 3;
+    private static final int DATABASE_VERSION = 5;
 
     /**
      * A projection map used to select columns from the database
@@ -161,6 +161,17 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
                 NotePad.Notes.COLUMN_NAME_CATEGORY,
                 NotePad.Notes.COLUMN_NAME_CATEGORY);
 
+        // Maps "font_family" / "font_color" to themselves (extension)
+        sNotesProjectionMap.put(
+                NotePad.Notes.COLUMN_NAME_FONT_FAMILY,
+                NotePad.Notes.COLUMN_NAME_FONT_FAMILY);
+        sNotesProjectionMap.put(
+                NotePad.Notes.COLUMN_NAME_FONT_COLOR,
+                NotePad.Notes.COLUMN_NAME_FONT_COLOR);
+        sNotesProjectionMap.put(
+                NotePad.Notes.COLUMN_NAME_BACKGROUND_COLOR,
+                NotePad.Notes.COLUMN_NAME_BACKGROUND_COLOR);
+
         /*
          * Creates an initializes a projection map for handling Live Folders
          */
@@ -203,7 +214,13 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
                    + NotePad.Notes.COLUMN_NAME_CREATE_DATE + " INTEGER,"
                    + NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE + " INTEGER,"
                    + NotePad.Notes.COLUMN_NAME_CATEGORY + " TEXT DEFAULT '"
-                   + NotePad.Notes.DEFAULT_CATEGORY + "'"
+                   + NotePad.Notes.DEFAULT_CATEGORY + "',"
+                   + NotePad.Notes.COLUMN_NAME_FONT_FAMILY + " TEXT DEFAULT '"
+                   + NotePad.Notes.DEFAULT_FONT_FAMILY + "',"
+                   + NotePad.Notes.COLUMN_NAME_FONT_COLOR + " INTEGER DEFAULT "
+                   + NotePad.Notes.DEFAULT_FONT_COLOR + ","
+                   + NotePad.Notes.COLUMN_NAME_BACKGROUND_COLOR + " INTEGER DEFAULT "
+                   + NotePad.Notes.DEFAULT_BACKGROUND_COLOR
                    + ");");
        }
 
@@ -218,14 +235,27 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
        public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
 
            // Logs that the database is being upgraded
-           Log.w(TAG, "Upgrading database from version " + oldVersion + " to "
-                   + newVersion + ", which will destroy all old data");
+           Log.w(TAG, "Upgrading database from version " + oldVersion + " to " + newVersion);
 
-           // Kills the table and existing data
-           db.execSQL("DROP TABLE IF EXISTS notes");
-
-           // Recreates the database with a new version
-           onCreate(db);
+           // Upgrade in place so existing notes are preserved.
+           if (oldVersion < 3) {
+               db.execSQL("ALTER TABLE " + NotePad.Notes.TABLE_NAME + " ADD COLUMN "
+                       + NotePad.Notes.COLUMN_NAME_CATEGORY + " TEXT DEFAULT '"
+                       + NotePad.Notes.DEFAULT_CATEGORY + "'");
+           }
+           if (oldVersion < 4) {
+               db.execSQL("ALTER TABLE " + NotePad.Notes.TABLE_NAME + " ADD COLUMN "
+                       + NotePad.Notes.COLUMN_NAME_FONT_FAMILY + " TEXT DEFAULT '"
+                       + NotePad.Notes.DEFAULT_FONT_FAMILY + "'");
+               db.execSQL("ALTER TABLE " + NotePad.Notes.TABLE_NAME + " ADD COLUMN "
+                       + NotePad.Notes.COLUMN_NAME_FONT_COLOR + " INTEGER DEFAULT "
+                       + NotePad.Notes.DEFAULT_FONT_COLOR);
+           }
+           if (oldVersion < 5) {
+               db.execSQL("ALTER TABLE " + NotePad.Notes.TABLE_NAME + " ADD COLUMN "
+                       + NotePad.Notes.COLUMN_NAME_BACKGROUND_COLOR + " INTEGER DEFAULT "
+                       + NotePad.Notes.DEFAULT_BACKGROUND_COLOR);
+           }
        }
    }
 
@@ -550,6 +580,18 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
         // If the values map doesn't contain a category, sets the default category.
         if (values.containsKey(NotePad.Notes.COLUMN_NAME_CATEGORY) == false) {
             values.put(NotePad.Notes.COLUMN_NAME_CATEGORY, NotePad.Notes.DEFAULT_CATEGORY);
+        }
+
+        // Defaults for the font family and color (extension).
+        if (values.containsKey(NotePad.Notes.COLUMN_NAME_FONT_FAMILY) == false) {
+            values.put(NotePad.Notes.COLUMN_NAME_FONT_FAMILY, NotePad.Notes.DEFAULT_FONT_FAMILY);
+        }
+        if (values.containsKey(NotePad.Notes.COLUMN_NAME_FONT_COLOR) == false) {
+            values.put(NotePad.Notes.COLUMN_NAME_FONT_COLOR, NotePad.Notes.DEFAULT_FONT_COLOR);
+        }
+        if (values.containsKey(NotePad.Notes.COLUMN_NAME_BACKGROUND_COLOR) == false) {
+            values.put(NotePad.Notes.COLUMN_NAME_BACKGROUND_COLOR,
+                    NotePad.Notes.DEFAULT_BACKGROUND_COLOR);
         }
 
         // Opens the database object in "write" mode.

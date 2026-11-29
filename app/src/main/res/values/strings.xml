@@ -46,6 +46,42 @@
         <item>重要</item>
     </string-array>
 
+    <!-- Extension: font and color -->
+    <string name="font_label">字体：</string>
+    <string name="color_label">颜色：</string>
+
+    <!-- Keep in sync with FONT_FAMILIES in NoteEditor.java -->
+    <string-array name="font_names">
+        <item>默认</item>
+        <item>黑体</item>
+        <item>宋体</item>
+        <item>楷体</item>
+        <item>等宽</item>
+    </string-array>
+
+    <!-- Keep in sync with FONT_COLORS in NoteEditor.java -->
+    <string-array name="color_names">
+        <item>深灰</item>
+        <item>黑色</item>
+        <item>红色</item>
+        <item>绿色</item>
+        <item>蓝色</item>
+        <item>紫色</item>
+        <item>橙色</item>
+    </string-array>
+
+    <!-- Keep in sync with BACKGROUND_COLORS in NoteEditor.java -->
+    <string name="bg_label">背景：</string>
+    <string-array name="bg_names">
+        <item>米白</item>
+        <item>纯白</item>
+        <item>浅黄</item>
+        <item>浅绿</item>
+        <item>浅蓝</item>
+        <item>浅粉</item>
+        <item>浅灰</item>
+    </string-array>
+
     <string name="button_ok">确定</string>
     <string name="text_title">标题：</string>
 

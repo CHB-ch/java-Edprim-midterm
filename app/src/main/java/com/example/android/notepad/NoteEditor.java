@@ -31,6 +31,7 @@ import android.database.Cursor;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.AttributeSet;
@@ -38,6 +39,7 @@ import android.util.Log;
 import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
+import android.view.View;
 import android.widget.EditText;
 import android.widget.Spinner;
 
@@ -64,7 +66,27 @@ public class NoteEditor extends Activity {
             NotePad.Notes._ID,
             NotePad.Notes.COLUMN_NAME_TITLE,
             NotePad.Notes.COLUMN_NAME_NOTE,
-            NotePad.Notes.COLUMN_NAME_CATEGORY
+            NotePad.Notes.COLUMN_NAME_CATEGORY,
+            NotePad.Notes.COLUMN_NAME_FONT_FAMILY,
+            NotePad.Notes.COLUMN_NAME_FONT_COLOR,
+            NotePad.Notes.COLUMN_NAME_BACKGROUND_COLOR
+    };
+
+    /** Font family keys, kept in sync with the font_names array in strings.xml. */
+    private static final String[] FONT_FAMILIES = {
+            "default", "sans", "serif", "cursive", "monospace"
+    };
+
+    /** Font colors, kept in sync with the color_names array in strings.xml. */
+    private static final int[] FONT_COLORS = {
+            0xFF222222, 0xFF000000, 0xFFD32F2F, 0xFF388E3C,
+            0xFF1976D2, 0xFF7B1FA2, 0xFFF57C00
+    };
+
+    /** Background colors, kept in sync with the bg_names array in strings.xml. */
+    private static final int[] BACKGROUND_COLORS = {
+            0xFFFFFDF7, 0xFFFFFFFF, 0xFFFFF6CC, 0xFFE8F5E9,
+            0xFFE3F2FD, 0xFFFCE4EC, 0xFFECEFF1
     };
 
     // A label for the saved state of the activity
@@ -81,7 +103,14 @@ public class NoteEditor extends Activity {
     private Cursor mCursor;
     private EditText mText;
     private Spinner mCategorySpinner;
+    private Spinner mFontSpinner;
+    private Spinner mColorSpinner;
+    private Spinner mBgSpinner;
+    private View mEditorContainer;
     private String mOriginalContent;
+    private String mFontFamily = NotePad.Notes.DEFAULT_FONT_FAMILY;
+    private int mFontColor = NotePad.Notes.DEFAULT_FONT_COLOR;
+    private int mBackgroundColor = NotePad.Notes.DEFAULT_BACKGROUND_COLOR;
 
     /**
      * Defines a custom EditText View that draws lines between each line of text that is displayed.
@@ -236,6 +265,32 @@ public class NoteEditor extends Activity {
         // Gets a handle to the category Spinner.
         mCategorySpinner = (Spinner) findViewById(R.id.category_spinner);
 
+        // Font, color and background spinners: apply the choice immediately.
+        mFontSpinner = (Spinner) findViewById(R.id.font_spinner);
+        mColorSpinner = (Spinner) findViewById(R.id.color_spinner);
+        mBgSpinner = (Spinner) findViewById(R.id.bg_spinner);
+        android.widget.AdapterView.OnItemSelectedListener styleListener =
+                new android.widget.AdapterView.OnItemSelectedListener() {
+                    @Override
+                    public void onItemSelected(android.widget.AdapterView<?> parent, View view,
+                                               int position, long id) {
+                        applyFontAndColor();
+                    }
+
+                    @Override
+                    public void onNothingSelected(android.widget.AdapterView<?> parent) {
+                    }
+                };
+        if (mFontSpinner != null) {
+            mFontSpinner.setOnItemSelectedListener(styleListener);
+        }
+        if (mColorSpinner != null) {
+            mColorSpinner.setOnItemSelectedListener(styleListener);
+        }
+        if (mBgSpinner != null) {
+            mBgSpinner.setOnItemSelectedListener(styleListener);
+        }
+
         /*
          * If this Activity had stopped previously, its state was written the ORIGINAL_CONTENT
          * location in the saved Instance state. This gets the state.
@@ -304,6 +359,27 @@ public class NoteEditor extends Activity {
                 String category = mCursor.getString(colCategoryIndex);
                 setSpinnerSelection(category);
             }
+
+            // Restores the previously chosen font family and color, if any.
+            int colFontIndex = mCursor.getColumnIndex(NotePad.Notes.COLUMN_NAME_FONT_FAMILY);
+            if (colFontIndex >= 0) {
+                String family = mCursor.getString(colFontIndex);
+                mFontFamily = family == null ? NotePad.Notes.DEFAULT_FONT_FAMILY : family;
+                setFontSpinnerSelection(mFontFamily);
+            }
+            int colColorIndex = mCursor.getColumnIndex(NotePad.Notes.COLUMN_NAME_FONT_COLOR);
+            if (colColorIndex >= 0 && !mCursor.isNull(colColorIndex)) {
+                mFontColor = mCursor.getInt(colColorIndex);
+            }
+            setColorSpinnerSelection(mFontColor);
+
+            // Restores the previously chosen background color, if any.
+            int colBgIndex = mCursor.getColumnIndex(NotePad.Notes.COLUMN_NAME_BACKGROUND_COLOR);
+            if (colBgIndex >= 0 && !mCursor.isNull(colBgIndex)) {
+                mBackgroundColor = mCursor.getInt(colBgIndex);
+            }
+            setBgSpinnerSelection(mBackgroundColor);
+            applyFontAndColor();
 
             // Stores the original note text, to allow the user to revert changes.
             if (mOriginalContent == null) {
@@ -382,9 +458,12 @@ public class NoteEditor extends Activity {
             } else if (mState == STATE_EDIT) {
                 // Creates a map to contain the new values for the columns
                 updateNote(text, null);
+                // Tell the list activity that the data changed so it can refresh.
+                setResult(RESULT_OK);
             } else if (mState == STATE_INSERT) {
                 updateNote(text, text);
                 mState = STATE_EDIT;
+                setResult(RESULT_OK);
           }
         }
     }
@@ -550,6 +629,87 @@ public class NoteEditor extends Activity {
         }
     }
 
+    /** Selects a font-family entry in the font spinner by its key. */
+    private void setFontSpinnerSelection(String family) {
+        if (mFontSpinner == null || family == null) {
+            return;
+        }
+        for (int i = 0; i < FONT_FAMILIES.length; i++) {
+            if (family.equals(FONT_FAMILIES[i])) {
+                mFontSpinner.setSelection(i);
+                return;
+            }
+        }
+    }
+
+    /** Selects the color entry whose value matches the given color. */
+    private void setColorSpinnerSelection(int color) {
+        if (mColorSpinner == null) {
+            return;
+        }
+        for (int i = 0; i < FONT_COLORS.length; i++) {
+            if (FONT_COLORS[i] == color) {
+                mColorSpinner.setSelection(i);
+                return;
+            }
+        }
+    }
+
+    /** Maps a font-family key to a concrete Typeface. */
+    private Typeface typefaceFor(String family) {
+        if ("sans".equals(family)) {
+            return Typeface.SANS_SERIF;
+        } else if ("serif".equals(family)) {
+            return Typeface.SERIF;
+        } else if ("cursive".equals(family)) {
+            return Typeface.create(Typeface.SERIF, Typeface.BOLD_ITALIC);
+        } else if ("monospace".equals(family)) {
+            return Typeface.MONOSPACE;
+        }
+        return Typeface.DEFAULT;
+    }
+
+    /** Applies the currently selected font family and color to the editor text. */
+    private void applyFontAndColor() {
+        if (mText == null) {
+            return;
+        }
+        int fontPos = mFontSpinner == null ? 0 : mFontSpinner.getSelectedItemPosition();
+        if (fontPos < 0 || fontPos >= FONT_FAMILIES.length) {
+            fontPos = 0;
+        }
+        mFontFamily = FONT_FAMILIES[fontPos];
+        mText.setTypeface(typefaceFor(mFontFamily));
+
+        int colorPos = mColorSpinner == null ? 0 : mColorSpinner.getSelectedItemPosition();
+        if (colorPos < 0 || colorPos >= FONT_COLORS.length) {
+            colorPos = 0;
+        }
+        mFontColor = FONT_COLORS[colorPos];
+        mText.setTextColor(mFontColor);
+
+        // Apply the selected background to the writing area.
+        int bgPos = mBgSpinner == null ? 0 : mBgSpinner.getSelectedItemPosition();
+        if (bgPos < 0 || bgPos >= BACKGROUND_COLORS.length) {
+            bgPos = 0;
+        }
+        mBackgroundColor = BACKGROUND_COLORS[bgPos];
+        mText.setBackgroundColor(mBackgroundColor);
+    }
+
+    /** Selects the background entry whose value matches the given color. */
+    private void setBgSpinnerSelection(int color) {
+        if (mBgSpinner == null) {
+            return;
+        }
+        for (int i = 0; i < BACKGROUND_COLORS.length; i++) {
+            if (BACKGROUND_COLORS[i] == color) {
+                mBgSpinner.setSelection(i);
+                return;
+            }
+        }
+    }
+
     /** Returns the category currently selected in the spinner. */
     private String getSelectedCategory() {
         if (mCategorySpinner != null && mCategorySpinner.getSelectedItem() != null) {
@@ -565,6 +725,10 @@ public class NoteEditor extends Activity {
         values.put(NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE, System.currentTimeMillis());
         // Persist the category chosen by the user.
         values.put(NotePad.Notes.COLUMN_NAME_CATEGORY, getSelectedCategory());
+        // Persist the font family, color and background chosen by the user.
+        values.put(NotePad.Notes.COLUMN_NAME_FONT_FAMILY, mFontFamily);
+        values.put(NotePad.Notes.COLUMN_NAME_FONT_COLOR, mFontColor);
+        values.put(NotePad.Notes.COLUMN_NAME_BACKGROUND_COLOR, mBackgroundColor);
 
         // If the action is to insert a new note, this creates an initial title for it.
         if (mState == STATE_INSERT) {
