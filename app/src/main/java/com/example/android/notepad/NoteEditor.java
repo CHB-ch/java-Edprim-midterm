@@ -269,6 +269,10 @@ public class NoteEditor extends Activity {
         mTitleText = (EditText) findViewById(R.id.note_title);
         mText = (EditText) findViewById(R.id.note);
 
+        // The root container carries the paper background so the title, the blank
+        // spacer and the body all share one color when the user changes it.
+        mEditorContainer = findViewById(R.id.editor_root);
+
         // Gets a handle to the category Spinner.
         mCategorySpinner = (Spinner) findViewById(R.id.category_spinner);
 
@@ -715,13 +719,19 @@ public class NoteEditor extends Activity {
         mFontColor = FONT_COLORS[colorPos];
         mText.setTextColor(mFontColor);
 
-        // Apply the selected background to the writing area.
+        // Apply the selected background to the WHOLE editor area, not just the body.
+        // The title field, the spacer and the body are transparent, so the root
+        // container's color shows through all of them together.
         int bgPos = mBgSpinner == null ? 0 : mBgSpinner.getSelectedItemPosition();
         if (bgPos < 0 || bgPos >= BACKGROUND_COLORS.length) {
             bgPos = 0;
         }
         mBackgroundColor = BACKGROUND_COLORS[bgPos];
-        mText.setBackgroundColor(mBackgroundColor);
+        if (mEditorContainer != null) {
+            mEditorContainer.setBackgroundColor(mBackgroundColor);
+        } else {
+            mText.setBackgroundColor(mBackgroundColor);
+        }
     }
 
     /** Selects the background entry whose value matches the given color. */
