@@ -89,8 +89,9 @@ public class NoteEditor extends Activity {
             0xFFE3F2FD, 0xFFFCE4EC, 0xFFECEFF1
     };
 
-    // A label for the saved state of the activity
+    // Labels for the saved state of the activity
     private static final String ORIGINAL_CONTENT = "origContent";
+    private static final String ORIGINAL_TITLE = "origTitle";
 
     // This Activity can be started by more than one action. Each action is represented
     // as a "state" constant
@@ -101,6 +102,7 @@ public class NoteEditor extends Activity {
     private int mState;
     private Uri mUri;
     private Cursor mCursor;
+    private EditText mTitleText;
     private EditText mText;
     private Spinner mCategorySpinner;
     private Spinner mFontSpinner;
@@ -108,6 +110,7 @@ public class NoteEditor extends Activity {
     private Spinner mBgSpinner;
     private View mEditorContainer;
     private String mOriginalContent;
+    private String mOriginalTitle;
     private String mFontFamily = NotePad.Notes.DEFAULT_FONT_FAMILY;
     private int mFontColor = NotePad.Notes.DEFAULT_FONT_COLOR;
     private int mBackgroundColor = NotePad.Notes.DEFAULT_BACKGROUND_COLOR;
@@ -198,9 +201,12 @@ public class NoteEditor extends Activity {
                 || Intent.ACTION_PASTE.equals(action)) {
 
             // Sets the Activity state to INSERT, gets the general note URI, and inserts an
-            // empty record in the provider
+            // empty record in the provider. Pass an empty title so the title field starts
+            // blank instead of showing the provider's default "Untitled".
             mState = STATE_INSERT;
-            mUri = getContentResolver().insert(intent.getData(), null);
+            ContentValues initialValues = new ContentValues();
+            initialValues.put(NotePad.Notes.COLUMN_NAME_TITLE, "");
+            mUri = getContentResolver().insert(intent.getData(), initialValues);
 
             /*
              * If the attempt to insert the new note fails, shuts down this Activity. The
@@ -259,7 +265,8 @@ public class NoteEditor extends Activity {
         // Sets the layout for this Activity. See res/layout/note_editor.xml
         setContentView(R.layout.note_editor);
 
-        // Gets a handle to the EditText in the the layout.
+        // Gets handles to the title and body EditTexts in the layout.
+        mTitleText = (EditText) findViewById(R.id.note_title);
         mText = (EditText) findViewById(R.id.note);
 
         // Gets a handle to the category Spinner.
@@ -297,6 +304,7 @@ public class NoteEditor extends Activity {
          */
         if (savedInstanceState != null) {
             mOriginalContent = savedInstanceState.getString(ORIGINAL_CONTENT);
+            mOriginalTitle = savedInstanceState.getString(ORIGINAL_TITLE);
         }
     }
 
@@ -327,13 +335,22 @@ public class NoteEditor extends Activity {
              */
             mCursor.moveToFirst();
 
+            // Restores the note title into the always-visible title field.
+            int colTitleIndex = mCursor.getColumnIndex(NotePad.Notes.COLUMN_NAME_TITLE);
+            String storedTitle = colTitleIndex >= 0 ? mCursor.getString(colTitleIndex) : null;
+            // Show a blank field (with the hint) for notes that have no title,
+            // rather than the generic "Untitled" placeholder.
+            if (storedTitle == null
+                    || storedTitle.equals(getString(android.R.string.untitled))) {
+                storedTitle = "";
+            }
+            mTitleText.setTextKeepState(storedTitle);
+
             // Modifies the window title for the Activity according to the current Activity state.
             if (mState == STATE_EDIT) {
                 // Set the title of the Activity to include the note title
-                int colTitleIndex = mCursor.getColumnIndex(NotePad.Notes.COLUMN_NAME_TITLE);
-                String title = mCursor.getString(colTitleIndex);
                 Resources res = getResources();
-                String text = String.format(res.getString(R.string.title_edit), title);
+                String text = String.format(res.getString(R.string.title_edit), storedTitle);
                 setTitle(text);
             // Sets the title to "create" for inserts
             } else if (mState == STATE_INSERT) {
@@ -381,9 +398,12 @@ public class NoteEditor extends Activity {
             setBgSpinnerSelection(mBackgroundColor);
             applyFontAndColor();
 
-            // Stores the original note text, to allow the user to revert changes.
+            // Stores the original note text and title, to allow the user to revert changes.
             if (mOriginalContent == null) {
                 mOriginalContent = note;
+            }
+            if (mOriginalTitle == null) {
+                mOriginalTitle = storedTitle;
             }
 
         /*
@@ -409,6 +429,7 @@ public class NoteEditor extends Activity {
         // Save away the original text, so we still have it if the activity
         // needs to be killed while paused.
         outState.putString(ORIGINAL_CONTENT, mOriginalContent);
+        outState.putString(ORIGINAL_TITLE, mOriginalTitle);
     }
 
     /**
@@ -435,12 +456,13 @@ public class NoteEditor extends Activity {
          */
         if (mCursor != null) {
 
-            // Get the current note text.
+            // Get the current note title and text.
+            String title = mTitleText == null ? "" : mTitleText.getText().toString();
             String text = mText.getText().toString();
-            int length = text.length();
+            int length = text.length() + title.length();
 
             /*
-             * If the Activity is in the midst of finishing and there is no text in the current
+             * If the Activity is in the midst of finishing and there is no content in the current
              * note, returns a result of CANCELED to the caller, and deletes the note. This is done
              * even if the note was being edited, the assumption being that the user wanted to
              * "clear out" (delete) the note.
@@ -457,11 +479,11 @@ public class NoteEditor extends Activity {
                  */
             } else if (mState == STATE_EDIT) {
                 // Creates a map to contain the new values for the columns
-                updateNote(text, null);
+                updateNote(text, title);
                 // Tell the list activity that the data changed so it can refresh.
                 setResult(RESULT_OK);
             } else if (mState == STATE_INSERT) {
-                updateNote(text, text);
+                updateNote(text, title);
                 mState = STATE_EDIT;
                 setResult(RESULT_OK);
           }
@@ -506,7 +528,11 @@ public class NoteEditor extends Activity {
         int colNoteIndex = mCursor.getColumnIndex(NotePad.Notes.COLUMN_NAME_NOTE);
         String savedNote = mCursor.getString(colNoteIndex);
         String currentNote = mText.getText().toString();
-        if (savedNote.equals(currentNote)) {
+        int colTitleIndex = mCursor.getColumnIndex(NotePad.Notes.COLUMN_NAME_TITLE);
+        String savedTitle = colTitleIndex >= 0 ? mCursor.getString(colTitleIndex) : null;
+        if (savedTitle == null) savedTitle = "";
+        String currentTitle = mTitleText == null ? "" : mTitleText.getText().toString();
+        if (savedNote.equals(currentNote) && savedTitle.equals(currentTitle)) {
             menu.findItem(R.id.menu_revert).setVisible(false);
         } else {
             menu.findItem(R.id.menu_revert).setVisible(true);
@@ -529,7 +555,8 @@ public class NoteEditor extends Activity {
         int id = item.getItemId();
         if(id== R.id.menu_save) {
             String text = mText.getText().toString();
-            updateNote(text, null);
+            String title = mTitleText == null ? "" : mTitleText.getText().toString();
+            updateNote(text, title);
             finish();
         } else if (id == R.id.menu_delete) {
             deleteNote();
@@ -730,34 +757,9 @@ public class NoteEditor extends Activity {
         values.put(NotePad.Notes.COLUMN_NAME_FONT_COLOR, mFontColor);
         values.put(NotePad.Notes.COLUMN_NAME_BACKGROUND_COLOR, mBackgroundColor);
 
-        // If the action is to insert a new note, this creates an initial title for it.
-        if (mState == STATE_INSERT) {
-
-            // If no title was provided as an argument, create one from the note text.
-            if (title == null) {
-  
-                // Get the note's length
-                int length = text.length();
-
-                // Sets the title by getting a substring of the text that is 31 characters long
-                // or the number of characters in the note plus one, whichever is smaller.
-                title = text.substring(0, Math.min(30, length));
-  
-                // If the resulting length is more than 30 characters, chops off any
-                // trailing spaces
-                if (length > 30) {
-                    int lastSpace = title.lastIndexOf(' ');
-                    if (lastSpace > 0) {
-                        title = title.substring(0, lastSpace);
-                    }
-                }
-            }
-            // In the values map, sets the value of the title
-            values.put(NotePad.Notes.COLUMN_NAME_TITLE, title);
-        } else if (title != null) {
-            // In the values map, sets the value of the title
-            values.put(NotePad.Notes.COLUMN_NAME_TITLE, title);
-        }
+        // The title is always taken from the dedicated title field. Never derive it
+        // from the note body. A null title (e.g. pasting plain text) simply means empty.
+        values.put(NotePad.Notes.COLUMN_NAME_TITLE, title == null ? "" : title);
 
         // This puts the desired notes text into the map.
         values.put(NotePad.Notes.COLUMN_NAME_NOTE, text);
@@ -795,6 +797,8 @@ public class NoteEditor extends Activity {
                 mCursor = null;
                 ContentValues values = new ContentValues();
                 values.put(NotePad.Notes.COLUMN_NAME_NOTE, mOriginalContent);
+                values.put(NotePad.Notes.COLUMN_NAME_TITLE,
+                        mOriginalTitle == null ? "" : mOriginalTitle);
                 getContentResolver().update(mUri, values, null, null);
             } else if (mState == STATE_INSERT) {
                 // We inserted an empty note, make sure to delete it

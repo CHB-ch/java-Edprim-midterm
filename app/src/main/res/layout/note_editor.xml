@@ -96,6 +96,28 @@
             android:entries="@array/bg_names" />
     </LinearLayout>
 
+    <!-- Title field: always visible so a title can be set when creating a note too. -->
+    <EditText
+        android:id="@+id/note_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="@string/title_hint"
+        android:background="@android:color/transparent"
+        android:paddingStart="5dp"
+        android:paddingEnd="5dp"
+        android:paddingTop="5dp"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:textColor="#222222"
+        android:singleLine="true"
+        android:inputType="text"
+        android:imeOptions="actionNext" />
+
+    <!-- One blank line between the title and the body. -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="24dp" />
+
     <view xmlns:android="http://schemas.android.com/apk/res/android"
         class="com.example.android.notepad.NoteEditor$LinedEditText"
         android:id="@+id/note"

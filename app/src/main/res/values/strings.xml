@@ -19,6 +19,7 @@
     <string name="live_folder_name">我的笔记</string>
 
     <string name="title_edit_title">笔记标题：</string>
+    <string name="title_hint">输入标题…</string>
     <string name="title_create">新建笔记</string>
     <string name="title_edit">编辑：%1$s</string>
     <string name="title_notes_list">我的笔记</string>
