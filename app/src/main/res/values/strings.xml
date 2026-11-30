@@ -38,6 +38,17 @@
     <string name="menu_category">按分类筛选</string>
     <string name="category_label">分类：</string>
 
+    <!-- Extension: cloud import -->
+    <string name="menu_import_cloud">从云端导入</string>
+    <string name="import_cloud_title">从云端导入笔记</string>
+    <string name="import_cloud_url_hint">输入 JSON 数据地址（URL）</string>
+    <string name="import_cloud_default_url">https://raw.githubusercontent.com/CHB-ch/java-Edprim-midterm/main/notes.json</string>
+    <string name="import_cloud_positive">导入</string>
+    <string name="import_cloud_working">正在从云端导入…</string>
+    <string name="import_cloud_success">已导入 %1$d 条笔记</string>
+    <string name="import_cloud_empty">云端数据为空或格式不正确</string>
+    <string name="import_cloud_failed">导入失败：%1$s</string>
+
     <string-array name="categories">
         <item>默认</item>
         <item>学习</item>

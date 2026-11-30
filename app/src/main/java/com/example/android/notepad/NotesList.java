@@ -22,6 +22,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.ContentUris;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -38,12 +39,21 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ContextMenu.ContextMenuInfo;
 import android.widget.AdapterView;
+import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.SearchView;
 import android.widget.SimpleCursorAdapter;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -303,6 +313,9 @@ public class NotesList extends ListActivity {
         } else if (id == R.id.menu_category) {
             showCategoryDialog();
             return true;
+        } else if (id == R.id.menu_import_cloud) {
+            showImportCloudDialog();
+            return true;
         }
         return super.onOptionsItemSelected(item);
     }
@@ -335,6 +348,132 @@ public class NotesList extends ListActivity {
                     }
                 })
                 .show();
+    }
+
+    /** Dialog that asks for the cloud JSON URL and starts the import. */
+    private void showImportCloudDialog() {
+        final View view = getLayoutInflater().inflate(R.layout.dialog_import_cloud, null);
+        final EditText urlField = (EditText) view.findViewById(R.id.import_url);
+
+        new AlertDialog.Builder(this)
+                .setView(view)
+                .setPositiveButton(R.string.import_cloud_positive,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                String url = urlField.getText().toString().trim();
+                                if (TextUtils.isEmpty(url)) {
+                                    url = getString(R.string.import_cloud_default_url);
+                                }
+                                startCloudImport(url);
+                            }
+                        })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /** Runs the network download + parse on a background thread. */
+    private void startCloudImport(final String urlString) {
+        final Toast working = Toast.makeText(this, R.string.import_cloud_working, Toast.LENGTH_SHORT);
+        working.show();
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String json = downloadJson(urlString);
+                    final int count = importNotes(json);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            working.cancel();
+                            if (count > 0) {
+                                Toast.makeText(NotesList.this,
+                                        getString(R.string.import_cloud_success, count),
+                                        Toast.LENGTH_LONG).show();
+                                refreshList();
+                            } else {
+                                Toast.makeText(NotesList.this,
+                                        R.string.import_cloud_empty, Toast.LENGTH_LONG).show();
+                            }
+                        }
+                    });
+                } catch (final Exception e) {
+                    Log.e(TAG, "Cloud import failed", e);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            working.cancel();
+                            String msg = e.getMessage() == null ? e.toString() : e.getMessage();
+                            Toast.makeText(NotesList.this,
+                                    getString(R.string.import_cloud_failed, msg),
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    /** Downloads the text at the given URL using HttpURLConnection. */
+    private String downloadJson(String urlString) throws Exception {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlString);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(15000);
+            conn.setRequestMethod("GET");
+            conn.setDoInput(true);
+            int status = conn.getResponseCode();
+            if (status != HttpURLConnection.HTTP_OK) {
+                throw new Exception("HTTP " + status);
+            }
+            InputStream is = conn.getInputStream();
+            BufferedReader reader = new BufferedReader(new InputStreamReader(is, "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append('\n');
+            }
+            reader.close();
+            return sb.toString();
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+    }
+
+    /** Parses a JSON array of notes and inserts them into the provider. */
+    private int importNotes(String json) throws Exception {
+        JSONArray array = new JSONArray(json);
+        int inserted = 0;
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < array.length(); i++) {
+            JSONObject obj = array.getJSONObject(i);
+            String title = obj.optString("title", "");
+            String note = obj.optString("note", "");
+            String category = obj.optString("category", NotePad.Notes.DEFAULT_CATEGORY);
+            String fontFamily = obj.optString("font_family", NotePad.Notes.DEFAULT_FONT_FAMILY);
+            int fontColor = obj.optInt("font_color", NotePad.Notes.DEFAULT_FONT_COLOR);
+            int bgColor = obj.optInt("background_color", NotePad.Notes.DEFAULT_BACKGROUND_COLOR);
+            if (TextUtils.isEmpty(title) && TextUtils.isEmpty(note)) {
+                continue;
+            }
+            ContentValues values = new ContentValues();
+            values.put(NotePad.Notes.COLUMN_NAME_TITLE, title);
+            values.put(NotePad.Notes.COLUMN_NAME_NOTE, note);
+            values.put(NotePad.Notes.COLUMN_NAME_CATEGORY, category);
+            values.put(NotePad.Notes.COLUMN_NAME_FONT_FAMILY, fontFamily);
+            values.put(NotePad.Notes.COLUMN_NAME_FONT_COLOR, fontColor);
+            values.put(NotePad.Notes.COLUMN_NAME_BACKGROUND_COLOR, bgColor);
+            values.put(NotePad.Notes.COLUMN_NAME_CREATE_DATE, now);
+            values.put(NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE, now);
+            getContentResolver().insert(getIntent().getData(), values);
+            inserted++;
+        }
+        return inserted;
     }
 
     @Override

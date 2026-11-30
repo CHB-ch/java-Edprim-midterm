@@ -30,4 +30,9 @@
           android:icon="@drawable/ic_menu_compose"
           android:title="@string/menu_paste"
           android:alphabeticShortcut='p' />
+
+    <!-- Import notes from a cloud JSON URL. -->
+    <item android:id="@+id/menu_import_cloud"
+          android:title="@string/menu_import_cloud"
+          android:showAsAction="never" />
 </menu>
