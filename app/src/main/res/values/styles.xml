@@ -8,4 +8,22 @@
         <item name="android:windowBackground">#FAFAFA</item>
         <item name="android:textColorPrimary">#222222</item>
     </style>
+
+    <!-- Homepage theme: night mode (dark skin). -->
+    <style name="NotePadThemeNight" parent="@android:style/Theme.Material">
+        <item name="android:colorPrimary">#37474F</item>
+        <item name="android:colorPrimaryDark">#263238</item>
+        <item name="android:colorAccent">#80CBC4</item>
+        <item name="android:windowBackground">#121212</item>
+        <item name="android:textColorPrimary">#F5F5F5</item>
+    </style>
+
+    <!-- Homepage theme: eye-care green skin. -->
+    <style name="NotePadThemeEyeCare" parent="@android:style/Theme.Material.Light">
+        <item name="android:colorPrimary">#558B2F</item>
+        <item name="android:colorPrimaryDark">#33691E</item>
+        <item name="android:colorAccent">#8BC34A</item>
+        <item name="android:windowBackground">#E6F2DF</item>
+        <item name="android:textColorPrimary">#1B3320</item>
+    </style>
 </resources>

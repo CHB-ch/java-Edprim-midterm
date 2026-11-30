@@ -41,6 +41,15 @@
 
     <!-- Extension: cloud import -->
     <string name="menu_import_cloud">从云端导入</string>
+
+    <!-- Extension: homepage color theme -->
+    <string name="menu_theme">主页风格</string>
+    <string name="theme_dialog_title">选择主页风格</string>
+    <string-array name="theme_names">
+        <item>浅色（默认）</item>
+        <item>夜间深色</item>
+        <item>护眼绿色</item>
+    </string-array>
     <string name="import_cloud_title">从云端导入笔记</string>
     <string name="import_cloud_url_hint">输入 JSON 数据地址（URL）</string>
     <string name="import_cloud_default_url">https://raw.githubusercontent.com/CHB-ch/java-Edprim-midterm/main/notes.json</string>

@@ -26,6 +26,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -71,6 +72,38 @@ public class NotesList extends ListActivity {
     /** Request code used when opening the editor, so we can refresh on return. */
     private static final int REQUEST_EDIT_NOTE = 1;
 
+    /** SavedInstanceState keys for keeping list state across a theme switch. */
+    private static final String STATE_SEARCH = "searchText";
+    private static final String STATE_CATEGORY = "categoryFilter";
+    private static final String STATE_SORT = "sortOrder";
+
+    /** SharedPreferences keys for remembering the chosen homepage theme. */
+    private static final String PREFS_NAME = "notepad_settings";
+    private static final String PREF_HOME_THEME = "home_theme";
+    private static final int THEME_LIGHT = 0;
+    private static final int THEME_NIGHT = 1;
+    private static final int THEME_EYE_CARE = 2;
+
+    /** Android styles matching the three homepage themes (index = theme id). */
+    private static final int[] THEME_STYLES = {
+            R.style.NotePadTheme, R.style.NotePadThemeNight, R.style.NotePadThemeEyeCare
+    };
+
+    /**
+     * Row text colors for each theme: [title, date, content, category badge].
+     * Kept in sync with the theme styles in styles.xml.
+     */
+    private static final int[][] THEME_ROW_COLORS = {
+            {0xFF222222, 0xFF888888, 0xFF666666, 0xFF3F51B5}, // light
+            {0xFFF5F5F5, 0xFF9E9E9E, 0xFFBDBDBD, 0xFF26A69A}, // night
+            {0xFF1B3320, 0xFF55704A, 0xFF3C5238, 0xFF558B2F}  // eye-care
+    };
+
+    /** List/row background colors for each theme. */
+    private static final int[] THEME_BG_COLORS = {
+            0xFFFAFAFA, 0xFF1E1E1E, 0xFFF0F7E8
+    };
+
     /** The columns needed by the cursor adapter. */
     private static final String[] PROJECTION = new String[] {
             NotePad.Notes._ID,                           // 0
@@ -105,10 +138,26 @@ public class NotesList extends ListActivity {
     private String mSearchText = "";
     private String mCategoryFilter = null;   // null means no category filter
     private String mSortOrder = NotePad.Notes.DEFAULT_SORT_ORDER;
+    private int mHomeTheme = THEME_LIGHT;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Apply the saved theme BEFORE the window/content view is created.
+        mHomeTheme = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getInt(PREF_HOME_THEME, THEME_LIGHT);
+        if (mHomeTheme < 0 || mHomeTheme >= THEME_STYLES.length) {
+            mHomeTheme = THEME_LIGHT;
+        }
+        setTheme(THEME_STYLES[mHomeTheme]);
         super.onCreate(savedInstanceState);
+
+        // Restore list state when the activity is recreated (e.g. theme switch).
+        if (savedInstanceState != null) {
+            mSearchText = savedInstanceState.getString(STATE_SEARCH, "");
+            mCategoryFilter = savedInstanceState.getString(STATE_CATEGORY);
+            mSortOrder = savedInstanceState.getString(STATE_SORT,
+                    NotePad.Notes.DEFAULT_SORT_ORDER);
+        }
 
         // The user does not need to hold down the key to use menu shortcuts.
         setDefaultKeyMode(DEFAULT_KEYS_SHORTCUT);
@@ -143,20 +192,26 @@ public class NotesList extends ListActivity {
                 if (view.getId() == R.id.note_title) {
                     TextView tv = (TextView) view;
                     tv.setText(cursor.getString(columnIndex));
-                    // Apply the note's own font family and color to the title.
-                    int color = cursor.getInt(5);
-                    tv.setTextColor(color);
+                    // Light theme keeps the note's own font color; other themes use
+                    // a uniform theme color so the whole page really changes skin.
+                    int titleColor = mHomeTheme == THEME_LIGHT
+                            ? cursor.getInt(5) : THEME_ROW_COLORS[mHomeTheme][0];
+                    tv.setTextColor(titleColor);
                     applyTypeface(tv, cursor.getString(4));
-                    // Apply the note's background to the whole row.
+                    // Row background: note's own in light theme, theme color otherwise.
                     View row = findRowRoot(view);
                     if (row != null) {
-                        row.setBackgroundColor(cursor.getInt(6));
+                        int rowBg = mHomeTheme == THEME_LIGHT
+                                ? cursor.getInt(6) : THEME_BG_COLORS[mHomeTheme];
+                        row.setBackgroundColor(rowBg);
                     }
                     return true;
                 }
                 if (view.getId() == R.id.note_date) {
                     long millis = cursor.getLong(columnIndex);
-                    ((TextView) view).setText(formatTime(millis));
+                    TextView tv = (TextView) view;
+                    tv.setText(formatTime(millis));
+                    tv.setTextColor(THEME_ROW_COLORS[mHomeTheme][1]);
                     return true;
                 }
                 if (view.getId() == R.id.note_category) {
@@ -164,23 +219,36 @@ public class NotesList extends ListActivity {
                     if (TextUtils.isEmpty(category)) {
                         category = NotePad.Notes.DEFAULT_CATEGORY;
                     }
-                    ((TextView) view).setText(category);
+                    TextView tv = (TextView) view;
+                    tv.setText(category);
+                    tv.setTextColor(0xFFFFFFFF);
+                    // Tint the category badge with the theme accent color.
+                    android.graphics.drawable.GradientDrawable badge =
+                            new android.graphics.drawable.GradientDrawable();
+                    badge.setColor(THEME_ROW_COLORS[mHomeTheme][3]);
+                    badge.setCornerRadius(6);
+                    tv.setBackground(badge);
                     return true;
                 }
                 if (view.getId() == R.id.note_content) {
                     String content = cursor.getString(columnIndex);
+                    TextView tv = (TextView) view;
                     if (TextUtils.isEmpty(content)) {
-                        ((TextView) view).setText("（无内容）");
+                        tv.setText("（无内容）");
                     } else {
                         // Flatten line breaks so the single-line preview stays tidy.
-                        ((TextView) view).setText(content.replace('\n', ' ').replace('\r', ' '));
+                        tv.setText(content.replace('\n', ' ').replace('\r', ' '));
                     }
+                    tv.setTextColor(THEME_ROW_COLORS[mHomeTheme][2]);
                     return true;
                 }
                 return false; // let the adapter bind the title itself
             }
         });
         setListAdapter(mAdapter);
+
+        // Paint the list background with the active theme color.
+        getListView().setBackgroundColor(THEME_BG_COLORS[mHomeTheme]);
 
         // Load the data (search / filter / sort state is applied here).
         refreshList();
@@ -256,6 +324,14 @@ public class NotesList extends ListActivity {
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(STATE_SEARCH, mSearchText);
+        outState.putString(STATE_CATEGORY, mCategoryFilter);
+        outState.putString(STATE_SORT, mSortOrder);
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
         if (mAdapter != null && mAdapter.getCursor() != null) {
@@ -274,6 +350,10 @@ public class NotesList extends ListActivity {
             SearchView searchView = (SearchView) searchItem.getActionView();
             if (searchView != null) {
                 searchView.setQueryHint(getString(R.string.search_hint));
+                // Reflect the restored filter into the UI after a recreate.
+                if (!TextUtils.isEmpty(mSearchText)) {
+                    searchView.setQuery(mSearchText, false);
+                }
                 searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
                     @Override
                     public boolean onQueryTextSubmit(String query) {
@@ -346,8 +426,34 @@ public class NotesList extends ListActivity {
         } else if (id == R.id.menu_import_cloud) {
             showImportCloudDialog();
             return true;
+        } else if (id == R.id.menu_theme) {
+            showThemeDialog();
+            return true;
         }
         return super.onOptionsItemSelected(item);
+    }
+
+    /** Dialog that lets the user pick the homepage color theme. */
+    private void showThemeDialog() {
+        final String[] names = getResources().getStringArray(R.array.theme_names);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.theme_dialog_title)
+                .setSingleChoiceItems(names, mHomeTheme, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        dialog.dismiss();
+                        if (which == mHomeTheme) {
+                            return;
+                        }
+                        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                                .edit().putInt(PREF_HOME_THEME, which).apply();
+                        // The window theme must be applied before the view hierarchy is
+                        // created, so recreate the activity to pick up the new style.
+                        recreate();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     /** Dialog that lets the user choose the sort order. */
