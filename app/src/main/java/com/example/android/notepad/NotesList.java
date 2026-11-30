@@ -79,7 +79,8 @@ public class NotesList extends ListActivity {
             NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE, // 3
             NotePad.Notes.COLUMN_NAME_FONT_FAMILY,       // 4
             NotePad.Notes.COLUMN_NAME_FONT_COLOR,        // 5
-            NotePad.Notes.COLUMN_NAME_BACKGROUND_COLOR   // 6
+            NotePad.Notes.COLUMN_NAME_BACKGROUND_COLOR,  // 6
+            NotePad.Notes.COLUMN_NAME_NOTE               // 7
     };
 
     /** The index of the title column. */
@@ -127,9 +128,12 @@ public class NotesList extends ListActivity {
         String[] dataColumns = {
                 NotePad.Notes.COLUMN_NAME_TITLE,
                 NotePad.Notes.COLUMN_NAME_CATEGORY,
-                NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE
+                NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE,
+                NotePad.Notes.COLUMN_NAME_NOTE
         };
-        int[] viewIDs = { R.id.note_title, R.id.note_category, R.id.note_date };
+        int[] viewIDs = {
+                R.id.note_title, R.id.note_category, R.id.note_date, R.id.note_content
+        };
 
         mAdapter = new SimpleCursorAdapter(
                 this, R.layout.noteslist_item, null, dataColumns, viewIDs, 0);
@@ -144,8 +148,9 @@ public class NotesList extends ListActivity {
                     tv.setTextColor(color);
                     applyTypeface(tv, cursor.getString(4));
                     // Apply the note's background to the whole row.
-                    if (view.getParent() instanceof View) {
-                        ((View) view.getParent()).setBackgroundColor(cursor.getInt(6));
+                    View row = findRowRoot(view);
+                    if (row != null) {
+                        row.setBackgroundColor(cursor.getInt(6));
                     }
                     return true;
                 }
@@ -162,6 +167,16 @@ public class NotesList extends ListActivity {
                     ((TextView) view).setText(category);
                     return true;
                 }
+                if (view.getId() == R.id.note_content) {
+                    String content = cursor.getString(columnIndex);
+                    if (TextUtils.isEmpty(content)) {
+                        ((TextView) view).setText("（无内容）");
+                    } else {
+                        // Flatten line breaks so the single-line preview stays tidy.
+                        ((TextView) view).setText(content.replace('\n', ' ').replace('\r', ' '));
+                    }
+                    return true;
+                }
                 return false; // let the adapter bind the title itself
             }
         });
@@ -169,6 +184,21 @@ public class NotesList extends ListActivity {
 
         // Load the data (search / filter / sort state is applied here).
         refreshList();
+    }
+
+    /** Walk up the view hierarchy to find the root row layout. */
+    private View findRowRoot(View view) {
+        View current = view;
+        while (current != null) {
+            if (current.getId() == R.id.note_row) {
+                return current;
+            }
+            if (!(current.getParent() instanceof View)) {
+                return null;
+            }
+            current = (View) current.getParent();
+        }
+        return null;
     }
 
     /** Apply a Typeface matching the stored font-family key to a TextView. */
